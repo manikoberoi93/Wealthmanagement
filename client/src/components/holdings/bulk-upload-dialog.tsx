@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -215,7 +214,7 @@ $20,000 in corporate bonds since March 2022`;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5" />
@@ -308,7 +307,7 @@ $20,000 in corporate bonds since March 2022`;
               </Button>
             </div>
 
-            <ScrollArea className="flex-1 -mx-6 px-6">
+            <div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
               <div className="space-y-2">
                 {parsedHoldings.map((holding, index) => {
                   const isSelected = selectedIndices.has(index);
@@ -396,7 +395,7 @@ $20,000 in corporate bonds since March 2022`;
                   );
                 })}
               </div>
-            </ScrollArea>
+            </div>
 
             <div className="flex justify-between items-center pt-2 border-t gap-4">
               <p className="text-sm text-muted-foreground">
@@ -455,7 +454,7 @@ $20,000 in corporate bonds since March 2022`;
               </p>
             </div>
 
-            <ScrollArea className="flex-1 -mx-6 px-6">
+            <div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
               <div className="space-y-4">
                 <Card>
                   <CardContent className="p-4 space-y-4">
@@ -625,7 +624,7 @@ $20,000 in corporate bonds since March 2022`;
                   </CardContent>
                 </Card>
               </div>
-            </ScrollArea>
+            </div>
 
             <div className="flex justify-between items-center pt-2 border-t gap-4">
               <div className="flex gap-2">
