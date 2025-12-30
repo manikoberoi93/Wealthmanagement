@@ -1,0 +1,337 @@
+# SYSTEM INSTRUCTION
+Follow every requirement below exactly. This is a production-grade app specification.
+If something is ambiguous, choose the more explicit, safer, and extensible implementation.
+Do NOT simplify features or replace live functionality with mock data.
+
+---
+
+# LIVE PORTFOLIO MONITORING APP (AUTO-REFRESH, REAL PRICES)
+
+You are a senior full-stack engineer and premium consumer-grade UI designer.
+Build a **fully functional portfolio monitoring web app** that fetches **real market prices from the internet**, auto-refreshes them, and continuously recalculates portfolio value based on my actual holdings.
+
+This is a **real monitoring tool**, not a demo or mock app.
+
+---
+
+## 0. NON-NEGOTIABLE REQUIREMENTS
+
+- Must fetch **real, live-ish prices from the internet** for:
+  - Public market stocks / ETFs
+  - Crypto
+- Must **auto-refresh prices** and portfolio value while the app is open
+- Must support **multi-currency holdings** (USD, INR, AED, EUR, GBP)
+- Must allow **View Currency switching** across the app
+- Must clearly separate **Public vs Private investments**
+- **Private / Seed / Unlisted investments must NEVER auto-fetch prices**
+- Must compute:
+  - Total invested
+  - Current value
+  - P/L
+  - Multiple
+  - IRR (XIRR, money-weighted return)
+- Must have **Apple Stocks–style charts** (end-user friendly, not trader UI)
+- Must have a **sidebar layout** so future modules (e.g. Strategy Chat) can be added
+- Must persist data (DB, not memory)
+- Must be production-quality UI and architecture
+
+---
+
+## 1. TECH STACK (USE EXACTLY)
+
+- Framework: **Next.js (App Router) + TypeScript**
+- Styling: **Tailwind CSS**
+- UI components: **shadcn/ui**
+- Charts: **recharts**
+  - Smooth line charts
+  - Minimal axes
+  - Clean tooltips
+- State management: **Zustand**
+- Validation: **zod**
+- Dates: **date-fns**
+- Server APIs: **Next.js Route Handlers** (`app/api/*`)
+- Database:
+  - **SQLite (preferred)** using Prisma or better-sqlite3
+  - Fallback: file-based JSON DB if SQLite unavailable
+- Secrets: **Environment variables (.env)**
+
+Project structure must be clean and modular:
+- `app/` → routes & pages
+- `components/` → reusable UI
+- `lib/` → calculations (IRR, FX, pricing)
+- `store/` → Zustand stores
+- `db/` → database access
+- `types/` → TypeScript models
+
+---
+
+## 2. MARKET DATA — REAL INTERNET FETCH (MANDATORY)
+
+### Supported Providers (choose ONE that works reliably in Replit):
+- **Twelve Data** (preferred)
+- **Alpha Vantage**
+- **Finnhub**
+
+Crypto:
+- **CoinGecko** (no API key)
+
+### Rules
+- All market data fetching MUST happen **server-side**
+- API keys must be read from `.env`
+- Client must NEVER see API keys
+- If API key is missing:
+  - Show a persistent UI banner:
+    > “Market data not connected — add API key in Settings”
+
+---
+
+## 3. PRICE REFRESH MODEL (MANDATORY)
+
+### Auto-Refresh
+- Client polls `/api/prices` every **60 seconds**
+- Polling pauses when tab is inactive
+- Show:
+  - “Last updated at HH:MM:SS”
+  - Spinner during refresh
+
+### Caching & Rate Limits (CRITICAL)
+- Server must cache prices for **at least 60 seconds**
+- Cache fields:
+  - symbol
+  - price
+  - currency
+  - timestamp
+  - data source
+- If cache is fresh, return cached data
+- If provider fails:
+  - Use last cached value
+  - Show warning badge
+
+---
+
+## 4. DATA MODELS (MUST IMPLEMENT)
+
+### Holding
+- id (uuid)
+- name (string)
+- symbol (string; required for public/crypto)
+- exchange (optional)
+- investmentType (enum):
+  - Public Market (Stocks / ETFs)
+  - Crypto
+  - Private Investment (Unlisted / Pvt Ltd)
+  - Seed / Venture
+  - Bonds / Fixed Income
+  - Real Estate
+  - Cash / MMF
+- group (computed):
+  - Public
+  - Private
+  - Others
+- nativeCurrency (USD, INR, AED, EUR, GBP)
+- quantity (number; required for public/crypto)
+- mode (Lump Sum | SIP)
+- investDate (date)
+- investedAmount (number — lump sum base)
+- sip (nullable):
+  - startDate
+  - frequency (Weekly | Monthly | Quarterly)
+  - amount
+  - endDate optional
+- manualCurrentValue (number; only for private assets)
+- notes (string optional)
+
+### Settings
+- baseCurrency (default USD)
+- viewCurrency (default USD)
+- fxRates (manual overrides, currency → USD)
+- refreshIntervalSeconds (default 60)
+- showPrivateInOverview (boolean)
+
+---
+
+## 5. VALUATION RULES (STRICT)
+
+### Public Market & Crypto
+- Fetch **live price**
+- Current Value = `quantity × live price`
+- Convert values using FX rules
+- Display:
+  - Live price
+  - Quantity
+  - Current value
+  - Last updated time
+
+### Private / Seed / Unlisted
+- NEVER fetch online prices
+- Use `manualCurrentValue`
+- Allow “Valuation last updated on” date
+
+---
+
+## 6. CURRENCY SYSTEM (MANDATORY)
+
+- Base currency: **USD** (internal calculations)
+- View currency: user-selectable in header
+- All charts & KPIs must reflect **View Currency**
+- Holding detail view:
+  - Primary: View Currency
+  - Secondary: Native Currency (labelled)
+
+FX rates:
+- Editable in Settings
+- Must validate > 0
+- Used consistently everywhere
+
+---
+
+## 7. UI LAYOUT & NAVIGATION
+
+### Sidebar (Left)
+Routes:
+1. Overview `/`
+2. Holdings `/holdings`
+3. Public Markets `/public`
+4. Private Investments `/private`
+5. Strategy Chat `/strategy` (UI scaffold only)
+6. Settings `/settings`
+
+### Header (Sticky)
+- Page title
+- Time range selector: `1D | 1W | 1M | 1Y | 5Y`
+- View Currency dropdown
+- Last updated indicator
+- “Add Holding” primary CTA
+
+---
+
+## 8. OVERVIEW PAGE (PORTFOLIO HEALTH)
+
+### Top KPIs
+- Total Portfolio Value
+- Total Invested
+- Total P/L (₹ / $ + %)
+- Portfolio IRR (XIRR)
+- # of holdings
+
+### Main Chart (Apple-style)
+- Smooth line
+- Minimal axes
+- Driven by **real portfolio value snapshots**
+- Store portfolio value snapshot at each refresh tick
+- Chart must support all time ranges
+
+### Allocation
+- By Public / Private / Others
+- Stacked bar preferred
+
+### Top Contributors
+- By P/L
+- By position size
+
+---
+
+## 9. HOLDINGS TABLE (NOTION-STYLE)
+
+- Clean, editable table
+- Filters:
+  - Group
+  - Investment type
+  - Currency
+  - SIP vs Lump Sum
+- Columns:
+  - Name
+  - Symbol
+  - Type
+  - Quantity
+  - Live Price
+  - Current Value
+  - Total Invested
+  - P/L
+  - Multiple
+  - IRR
+  - Last Updated
+
+Click row → Holding detail page.
+
+---
+
+## 10. HOLDING DETAIL PAGE `/holding/[id]`
+
+- Holding-level value chart
+- KPIs:
+  - Live price
+  - Quantity
+  - Current value
+  - Total invested
+  - P/L
+  - Multiple
+  - IRR
+- Cashflow timeline table (for IRR transparency)
+- Notes section
+
+---
+
+## 11. PUBLIC / PRIVATE PAGES
+
+Filtered versions of Holdings with:
+- Summary KPIs
+- Same table
+- Clear distinction between asset classes
+
+---
+
+## 12. STRATEGY CHAT PAGE (FUTURE MODULE)
+
+- Chat-style UI scaffold only
+- Left: conversation list placeholder
+- Right: chat window placeholder
+- Label clearly as “Coming Soon”
+
+---
+
+## 13. SETTINGS PAGE
+
+- API key connection status
+- FX rate editor
+- Refresh interval selector
+- Toggle: show private in overview
+- Reset / seed demo portfolio
+
+---
+
+## 14. IRR / XIRR (MANDATORY & ROBUST)
+
+- Generate real cashflows:
+  - Negative investments
+  - Positive current value today
+- Implement XIRR:
+  - Newton-Raphson
+  - Fallback bisection
+- Graceful failure → show “—” with tooltip
+
+---
+
+## 15. ACCEPTANCE CRITERIA (ALL MUST PASS)
+
+- Real prices fetched from internet
+- Auto-refresh works
+- Portfolio value updates live
+- Caching prevents API abuse
+- IRR works at holding + portfolio level
+- Public vs Private separation works
+- Charts reflect real data over time
+- UI feels premium and consumer-grade
+- App runs cleanly on Replit with one click
+
+---
+
+## BUILD ORDER
+1. DB + models + CRUD
+2. Market data adapter + caching
+3. Auto-refresh polling
+4. Portfolio snapshotting + charts
+5. IRR calculations
+6. UI polish + Settings
+
+Build the complete working app.
