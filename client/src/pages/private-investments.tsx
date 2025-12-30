@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Header } from "@/components/layout/header";
 import { HoldingsTable } from "@/components/holdings/holdings-table";
 import { HoldingForm } from "@/components/holdings/holding-form";
-import { KPICard } from "@/components/dashboard/kpi-card";
+import { CompactMetrics } from "@/components/dashboard/compact-metrics";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAppStore, convertCurrency } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
@@ -71,37 +71,16 @@ export default function PrivateInvestments() {
       />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <KPICard
-            label="Private Investment Value"
-            value={totalValue}
-            currency={viewCurrency}
-            isMoney
-            large
-            isLoading={isLoading}
-            testId="kpi-private-value"
-          />
-          <KPICard
-            label="Total Invested"
-            value={totalInvested}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-          />
-          <KPICard
-            label="Total P/L"
-            value={totalPL}
-            change={plPercent}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-          />
-          <KPICard
-            label="Private Holdings"
-            value={privateHoldings.length}
-            isLoading={isLoading}
-          />
-        </div>
+        <CompactMetrics
+          totalValue={totalValue}
+          totalInvested={totalInvested}
+          totalPL={totalPL}
+          plPercent={plPercent}
+          irr={null}
+          holdingsCount={privateHoldings.length}
+          currency={viewCurrency}
+          isLoading={isLoading}
+        />
 
         <div className="rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
           <p>

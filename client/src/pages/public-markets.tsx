@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/header";
 import { HoldingsTable } from "@/components/holdings/holdings-table";
 import { HoldingForm } from "@/components/holdings/holding-form";
 import { APIBanner } from "@/components/api-banner";
-import { KPICard } from "@/components/dashboard/kpi-card";
+import { CompactMetrics } from "@/components/dashboard/compact-metrics";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAppStore, convertCurrency } from "@/lib/store";
 import { useToast } from "@/hooks/use-toast";
@@ -83,37 +83,16 @@ export default function PublicMarkets() {
       />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <KPICard
-            label="Public Market Value"
-            value={totalValue}
-            currency={viewCurrency}
-            isMoney
-            large
-            isLoading={isLoading}
-            testId="kpi-public-value"
-          />
-          <KPICard
-            label="Total Invested"
-            value={totalInvested}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-          />
-          <KPICard
-            label="Total P/L"
-            value={totalPL}
-            change={plPercent}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-          />
-          <KPICard
-            label="Public Holdings"
-            value={publicHoldings.length}
-            isLoading={isLoading}
-          />
-        </div>
+        <CompactMetrics
+          totalValue={totalValue}
+          totalInvested={totalInvested}
+          totalPL={totalPL}
+          plPercent={plPercent}
+          irr={null}
+          holdingsCount={publicHoldings.length}
+          currency={viewCurrency}
+          isLoading={isLoading}
+        />
 
         <HoldingsTable
           holdings={data?.holdings || []}
