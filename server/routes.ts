@@ -164,7 +164,16 @@ export async function registerRoutes(
   // Update holding
   app.patch("/api/holdings/:id", async (req, res) => {
     try {
-      const holding = await storage.updateHolding(req.params.id, req.body);
+      // Convert date strings to Date objects
+      const updateData = { ...req.body };
+      const dateFields = ['investDate', 'sipStartDate', 'sipEndDate', 'manualValueUpdatedAt'];
+      for (const field of dateFields) {
+        if (updateData[field] && typeof updateData[field] === 'string') {
+          updateData[field] = new Date(updateData[field]);
+        }
+      }
+      
+      const holding = await storage.updateHolding(req.params.id, updateData);
       if (!holding) {
         return res.status(404).json({ error: "Holding not found" });
       }
