@@ -139,6 +139,9 @@ export default function Overview() {
             <PortfolioChart
               snapshots={data?.snapshots || []}
               isLoading={isLoading}
+              totalValue={totalValue}
+              totalPL={totalPL}
+              plPercent={plPercent}
             />
           </div>
           <AllocationChart

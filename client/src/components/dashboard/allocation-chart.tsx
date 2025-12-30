@@ -10,7 +10,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency, investmentGroupLabels } from "@/lib/utils";
+import { formatCompactNumber, currencySymbols, investmentGroupLabels } from "@/lib/utils";
 import { useAppStore } from "@/lib/store";
 import type { Holding } from "@shared/schema";
 
@@ -63,15 +63,17 @@ export function AllocationChart({ holdings, currentValues, isLoading }: Allocati
     );
   }
 
+  const currencySymbol = currencySymbols[viewCurrency] || "$";
+  
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const total = data.reduce((sum, d) => sum + d.value, 0);
       const percent = ((payload[0].value / total) * 100).toFixed(1);
       return (
-        <div className="bg-popover border border-popover-border rounded-lg p-3 shadow-lg">
+        <div className="bg-popover/95 backdrop-blur-sm border border-popover-border rounded-xl p-4 shadow-xl">
           <p className="text-sm font-medium">{payload[0].payload.name}</p>
-          <p className="text-lg font-financial font-semibold">
-            {formatCurrency(payload[0].value, viewCurrency)}
+          <p className="text-2xl font-semibold tracking-tight">
+            {currencySymbol}{formatCompactNumber(payload[0].value, 2)}
           </p>
           <p className="text-sm text-muted-foreground">{percent}% of portfolio</p>
         </div>
@@ -95,7 +97,7 @@ export function AllocationChart({ holdings, currentValues, isLoading }: Allocati
                   axisLine={false}
                   tickLine={false}
                   tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                  tickFormatter={(value) => formatCurrency(value, viewCurrency, true)}
+                  tickFormatter={(value) => `${currencySymbol}${formatCompactNumber(value, 0)}`}
                 />
                 <YAxis
                   type="category"

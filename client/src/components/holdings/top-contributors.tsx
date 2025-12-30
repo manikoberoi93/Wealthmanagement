@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatCurrency, formatPercent, getValueClass } from "@/lib/utils";
+import { cn, formatCompactNumber, currencySymbols, formatPercent, getValueClass } from "@/lib/utils";
 import { useAppStore } from "@/lib/store";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import type { Holding } from "@shared/schema";
@@ -104,17 +104,17 @@ export function TopContributors({
                           <TrendingDown className="h-4 w-4 value-negative" />
                         )}
                         <div className="flex flex-col items-end">
-                          <span className={cn("font-financial text-sm", getValueClass(holding.pl))}>
-                            {formatCurrency(holding.pl, viewCurrency)}
+                          <span className={cn("font-semibold text-sm", getValueClass(holding.pl))}>
+                            {holding.pl >= 0 ? '+' : ''}{currencySymbols[viewCurrency]}{formatCompactNumber(holding.pl, 1)}
                           </span>
-                          <span className={cn("text-xs font-financial", getValueClass(plPercent))}>
+                          <span className={cn("text-xs", getValueClass(plPercent))}>
                             {formatPercent(plPercent)}
                           </span>
                         </div>
                       </>
                     ) : (
-                      <span className="font-financial text-sm">
-                        {formatCurrency(holding.currentValue, viewCurrency)}
+                      <span className="font-semibold text-sm">
+                        {currencySymbols[viewCurrency]}{formatCompactNumber(holding.currentValue, 1)}
                       </span>
                     )}
                   </div>

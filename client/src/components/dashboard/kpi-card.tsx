@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn, formatCurrency, formatPercent, getValueClass } from "@/lib/utils";
+import { cn, formatCurrency, formatPercent, getValueClass, formatCompactNumber, currencySymbols } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 interface KPICardProps {
@@ -40,10 +40,13 @@ export function KPICard({
     );
   }
 
+  const numValue = Number(value);
+  const currencySymbol = currencySymbols[currency] || "$";
+  
   const displayValue = isMoney
-    ? formatCurrency(Number(value), currency)
+    ? `${numValue < 0 ? '-' : ''}${currencySymbol}${formatCompactNumber(Math.abs(numValue), 2)}`
     : isPercent
-    ? formatPercent(Number(value))
+    ? formatPercent(numValue)
     : value;
 
   const TrendIcon = change && change > 0 ? TrendingUp : change && change < 0 ? TrendingDown : Minus;

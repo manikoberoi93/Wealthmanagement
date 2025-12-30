@@ -5,18 +5,65 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Format currency with proper symbol and locale
+// Intelligent compact number formatting
+export function formatCompactNumber(value: number, decimals: number = 1): string {
+  const absValue = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  
+  if (absValue >= 1_000_000_000) {
+    return `${sign}${(absValue / 1_000_000_000).toFixed(decimals)}B`;
+  }
+  if (absValue >= 1_000_000) {
+    return `${sign}${(absValue / 1_000_000).toFixed(decimals)}M`;
+  }
+  if (absValue >= 10_000) {
+    return `${sign}${(absValue / 1_000).toFixed(decimals)}K`;
+  }
+  if (absValue >= 1_000) {
+    return `${sign}${(absValue / 1_000).toFixed(decimals)}K`;
+  }
+  return `${sign}${absValue.toFixed(decimals === 0 ? 0 : 2)}`;
+}
+
+// Format currency with intelligent compact notation
 export function formatCurrency(
   value: number,
   currency: string = "USD",
   compact: boolean = false
 ): string {
+  const currencySymbol = currencySymbols[currency] || "$";
+  
+  if (compact) {
+    return `${currencySymbol}${formatCompactNumber(value, 1)}`;
+  }
+  
+  const absValue = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  
+  // For large numbers, use intelligent compact format
+  if (absValue >= 10_000) {
+    return `${sign}${currencySymbol}${formatCompactNumber(absValue, 1)}`;
+  }
+  
+  // For smaller numbers, use standard formatting
+  const formatter = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  
+  return `${sign}${currencySymbol}${formatter.format(absValue)}`;
+}
+
+// Format currency with full precision (for detailed views)
+export function formatCurrencyFull(
+  value: number,
+  currency: string = "USD"
+): string {
   const formatter = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: currency,
-    minimumFractionDigits: compact ? 0 : 2,
-    maximumFractionDigits: compact ? 0 : 2,
-    notation: compact && Math.abs(value) >= 10000 ? "compact" : "standard",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
   return formatter.format(value);
 }

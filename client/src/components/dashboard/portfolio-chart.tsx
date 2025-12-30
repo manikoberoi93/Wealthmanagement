@@ -6,20 +6,26 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatCompactNumber, currencySymbols } from "@/lib/utils";
 import { useAppStore, convertCurrency } from "@/lib/store";
 import type { PortfolioSnapshot, Currency } from "@shared/schema";
 
 interface PortfolioChartProps {
   snapshots: PortfolioSnapshot[];
   isLoading?: boolean;
+  totalValue?: number;
+  totalPL?: number;
+  plPercent?: number;
 }
 
-export function PortfolioChart({ snapshots, isLoading }: PortfolioChartProps) {
+export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL = 0, plPercent = 0 }: PortfolioChartProps) {
   const { viewCurrency, timeRange, fxRates } = useAppStore();
+  const isPositive = totalPL >= 0;
+  const currencySymbol = currencySymbols[viewCurrency] || "$";
 
   const filteredData = useMemo(() => {
     if (!snapshots.length) return [];
@@ -61,14 +67,17 @@ export function PortfolioChart({ snapshots, isLoading }: PortfolioChartProps) {
       .sort((a, b) => a.timestamp - b.timestamp);
   }, [snapshots, timeRange, viewCurrency, fxRates]);
 
+  const baselineValue = filteredData.length > 0 ? filteredData[0].invested : 0;
+
   if (isLoading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Portfolio Value</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-64 md:h-96 w-full" />
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <div className="p-6 pb-2">
+            <Skeleton className="h-8 w-32 mb-2" />
+            <Skeleton className="h-12 w-48" />
+          </div>
+          <Skeleton className="h-64 w-full" />
         </CardContent>
       </Card>
     );
@@ -76,62 +85,98 @@ export function PortfolioChart({ snapshots, isLoading }: PortfolioChartProps) {
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
+      const value = payload[0].value;
+      const invested = payload[0].payload.invested;
+      const pl = value - invested;
+      const plPct = invested > 0 ? ((pl / invested) * 100) : 0;
+      
       return (
-        <div className="bg-popover border border-popover-border rounded-lg p-3 shadow-lg">
-          <p className="text-sm text-muted-foreground mb-1">{label}</p>
-          <p className="text-lg font-financial font-semibold">
-            {formatCurrency(payload[0].value, viewCurrency)}
+        <div className="bg-popover/95 backdrop-blur-sm border border-popover-border rounded-xl p-4 shadow-xl">
+          <p className="text-xs text-muted-foreground mb-1 font-medium">{label}</p>
+          <p className="text-2xl font-semibold tracking-tight">
+            {currencySymbol}{formatCompactNumber(value, 2)}
           </p>
-          {payload[1] && (
-            <p className="text-sm text-muted-foreground">
-              Invested: {formatCurrency(payload[1].value, viewCurrency)}
-            </p>
-          )}
+          <p className={`text-sm font-medium mt-1 ${pl >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+            {pl >= 0 ? '+' : ''}{currencySymbol}{formatCompactNumber(pl, 2)} ({plPct >= 0 ? '+' : ''}{plPct.toFixed(2)}%)
+          </p>
         </div>
       );
     }
     return null;
   };
 
+  const chartColor = isPositive ? "#10b981" : "#ef4444";
+  const gradientId = isPositive ? "colorValuePositive" : "colorValueNegative";
+
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg">Portfolio Value</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="h-64 md:h-96 chart-transition" data-testid="chart-portfolio">
+    <Card className="overflow-hidden border-0 shadow-none bg-transparent">
+      <CardContent className="p-0">
+        <div className="px-6 pt-6 pb-4">
+          <p className="text-sm text-muted-foreground font-medium mb-1">Portfolio Value</p>
+          <div className="flex items-baseline gap-3">
+            <span className="text-4xl md:text-5xl font-semibold tracking-tight">
+              {currencySymbol}{formatCompactNumber(totalValue, 2)}
+            </span>
+            <span className={`text-lg font-semibold ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
+              {isPositive ? '+' : ''}{plPercent.toFixed(2)}%
+            </span>
+          </div>
+          <p className={`text-sm mt-1 ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
+            {isPositive ? '+' : ''}{currencySymbol}{formatCompactNumber(totalPL, 2)} all time
+          </p>
+        </div>
+        
+        <div className="h-64 md:h-80 chart-transition" data-testid="chart-portfolio">
           {filteredData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={filteredData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <AreaChart 
+                data={filteredData} 
+                margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
+              >
                 <defs>
-                  <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
+                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={chartColor} stopOpacity={0.25} />
+                    <stop offset="50%" stopColor={chartColor} stopOpacity={0.1} />
+                    <stop offset="100%" stopColor={chartColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis
                   dataKey="date"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   interval="preserveStartEnd"
+                  dy={10}
                 />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                  tickFormatter={(value) => formatCurrency(value, viewCurrency, true)}
-                  width={70}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  tickFormatter={(value) => `${currencySymbol}${formatCompactNumber(value, 0)}`}
+                  width={65}
                   orientation="right"
+                  domain={['dataMin - 1000', 'dataMax + 1000']}
                 />
-                <Tooltip content={<CustomTooltip />} />
+                {baselineValue > 0 && (
+                  <ReferenceLine 
+                    y={baselineValue} 
+                    stroke="hsl(var(--muted-foreground))" 
+                    strokeDasharray="4 4" 
+                    strokeOpacity={0.5}
+                  />
+                )}
+                <Tooltip 
+                  content={<CustomTooltip />} 
+                  cursor={{ stroke: chartColor, strokeWidth: 1, strokeOpacity: 0.5 }}
+                />
                 <Area
                   type="monotone"
                   dataKey="value"
-                  stroke="hsl(var(--chart-1))"
-                  strokeWidth={2}
-                  fill="url(#colorValue)"
-                  animationDuration={300}
+                  stroke={chartColor}
+                  strokeWidth={2.5}
+                  fill={`url(#${gradientId})`}
+                  animationDuration={500}
+                  animationEasing="ease-out"
                 />
               </AreaChart>
             </ResponsiveContainer>
