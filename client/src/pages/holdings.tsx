@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Header } from "@/components/layout/header";
 import { HoldingsTable } from "@/components/holdings/holdings-table";
 import { HoldingForm } from "@/components/holdings/holding-form";
+import { BulkUploadDialog } from "@/components/holdings/bulk-upload-dialog";
 import { APIBanner } from "@/components/api-banner";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -17,6 +18,7 @@ interface HoldingsData {
 
 export default function Holdings() {
   const [showAddHolding, setShowAddHolding] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
   const { toast } = useToast();
 
   const { data, isLoading } = useQuery<HoldingsData>({
@@ -63,6 +65,7 @@ export default function Holdings() {
         title="All Holdings"
         showTimeRange={false}
         onAddHolding={() => setShowAddHolding(true)}
+        onBulkUpload={() => setShowBulkUpload(true)}
       />
 
       <main className="flex-1 overflow-y-auto p-4 md:p-6">
@@ -79,6 +82,11 @@ export default function Holdings() {
         onOpenChange={setShowAddHolding}
         onSubmit={(data) => addHoldingMutation.mutate(data)}
         isSubmitting={addHoldingMutation.isPending}
+      />
+
+      <BulkUploadDialog
+        open={showBulkUpload}
+        onOpenChange={setShowBulkUpload}
       />
     </div>
   );

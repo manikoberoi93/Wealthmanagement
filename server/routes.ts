@@ -5,6 +5,12 @@ import { getPrice, getPricesForHoldings } from "./lib/pricing";
 import { calculateHoldingIRR, calculatePortfolioIRR } from "./lib/irr";
 import { insertHoldingSchema } from "@shared/schema";
 import type { Holding, Currency } from "@shared/schema";
+import OpenAI from "openai";
+
+const openai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
 
 // FX conversion helper
 function convertToUSD(amount: number, fromCurrency: Currency, fxRates: Record<string, number>): number {
@@ -178,6 +184,131 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting holding:", error);
       res.status(500).json({ error: "Failed to delete holding" });
+    }
+  });
+
+  // Parse text input into holdings data using AI
+  app.post("/api/holdings/parse-text", async (req, res) => {
+    try {
+      const { text } = req.body;
+      
+      if (!text || typeof text !== "string" || text.trim().length === 0) {
+        return res.status(400).json({ error: "Text input is required" });
+      }
+
+      const systemPrompt = `You are a financial data parser. Parse the user's text description of their investment holdings into structured JSON data.
+
+For each holding mentioned, extract:
+- name: The full name of the investment (e.g., "Apple Inc.", "Bitcoin", "Real Estate Fund")
+- symbol: The ticker symbol if it's a public stock (e.g., "AAPL", "MSFT") or crypto ID (e.g., "bitcoin", "ethereum"). Leave null for private investments.
+- investmentType: One of: "public_market", "crypto", "private_investment", "seed_venture", "bonds_fixed_income", "real_estate", "cash_mmf"
+- investmentGroup: One of: "public" (for stocks, ETFs, crypto), "private" (for private/seed investments), "others" (for bonds, real estate, cash)
+- quantity: Number of shares/units for public assets. Leave null for private investments.
+- investedAmount: Total amount invested in the native currency
+- nativeCurrency: Currency code (USD, INR, AED, EUR, GBP). Default to USD if not specified.
+- investDate: Investment date in ISO format. Use a reasonable past date if not specified (e.g., 1 year ago for unspecified dates).
+- manualCurrentValue: Current value for private investments. Leave null for public market assets.
+- notes: Any additional context provided
+
+Return a JSON object with a "holdings" array containing the parsed holdings. If you cannot parse any holdings, return { "holdings": [], "error": "reason" }.
+
+Example output:
+{
+  "holdings": [
+    {
+      "name": "Apple Inc.",
+      "symbol": "AAPL",
+      "investmentType": "public_market",
+      "investmentGroup": "public",
+      "quantity": 50,
+      "investedAmount": 7500,
+      "nativeCurrency": "USD",
+      "investDate": "2023-01-15",
+      "manualCurrentValue": null,
+      "notes": null
+    }
+  ]
+}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: text }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ error: "Failed to parse text - no response from AI" });
+      }
+
+      const parsed = JSON.parse(content);
+      res.json(parsed);
+    } catch (error) {
+      console.error("Error parsing holdings text:", error);
+      res.status(500).json({ error: "Failed to parse holdings from text" });
+    }
+  });
+
+  // Bulk create holdings
+  app.post("/api/holdings/bulk", async (req, res) => {
+    try {
+      const { holdings } = req.body;
+      
+      if (!Array.isArray(holdings) || holdings.length === 0) {
+        return res.status(400).json({ error: "Holdings array is required" });
+      }
+
+      const createdHoldings = [];
+      const errors = [];
+
+      for (let i = 0; i < holdings.length; i++) {
+        try {
+          const holdingData = {
+            ...holdings[i],
+            investDate: holdings[i].investDate ? new Date(holdings[i].investDate) : new Date(),
+            mode: "lump_sum" as const,
+          };
+          
+          const parsed = insertHoldingSchema.safeParse(holdingData);
+          if (!parsed.success) {
+            errors.push({ index: i, error: parsed.error.message });
+            continue;
+          }
+          
+          const created = await storage.createHolding(parsed.data);
+          
+          // Create initial cashflow
+          await storage.createCashflow({
+            holdingId: created.id,
+            type: "investment",
+            amount: -created.investedAmount,
+            currency: created.nativeCurrency,
+            date: created.investDate,
+            notes: "Initial investment",
+          });
+          
+          createdHoldings.push(created);
+        } catch (err: any) {
+          errors.push({ index: i, error: err.message || "Unknown error" });
+        }
+      }
+
+      res.json({
+        created: createdHoldings,
+        errors,
+        summary: {
+          total: holdings.length,
+          successful: createdHoldings.length,
+          failed: errors.length,
+        },
+      });
+    } catch (error) {
+      console.error("Error bulk creating holdings:", error);
+      res.status(500).json({ error: "Failed to create holdings" });
     }
   });
 

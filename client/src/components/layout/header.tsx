@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Plus, RefreshCw, Moon, Sun } from "lucide-react";
+import { Plus, RefreshCw, Moon, Sun, Sparkles } from "lucide-react";
 import { formatTime } from "@/lib/utils";
 import type { Currency } from "@shared/schema";
 
@@ -19,9 +19,10 @@ interface HeaderProps {
   title: string;
   showTimeRange?: boolean;
   onAddHolding?: () => void;
+  onBulkUpload?: () => void;
 }
 
-export function Header({ title, showTimeRange = true, onAddHolding }: HeaderProps) {
+export function Header({ title, showTimeRange = true, onAddHolding, onBulkUpload }: HeaderProps) {
   const { 
     viewCurrency, 
     setViewCurrency, 
@@ -94,6 +95,13 @@ export function Header({ title, showTimeRange = true, onAddHolding }: HeaderProp
             <Sun className="h-4 w-4" />
           )}
         </Button>
+
+        {onBulkUpload && (
+          <Button variant="outline" onClick={onBulkUpload} data-testid="button-smart-import">
+            <Sparkles className="h-4 w-4 mr-2" />
+            <span className="hidden sm:inline">Smart Import</span>
+          </Button>
+        )}
 
         {onAddHolding && (
           <Button onClick={onAddHolding} data-testid="button-add-holding">
