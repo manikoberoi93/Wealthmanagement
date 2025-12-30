@@ -94,10 +94,10 @@ export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL =
         <div className="bg-popover/95 backdrop-blur-sm border border-popover-border rounded-xl p-4 shadow-xl">
           <p className="text-xs text-muted-foreground mb-1 font-medium">{label}</p>
           <p className="text-2xl font-semibold tracking-tight">
-            {currencySymbol}{formatCompactNumber(value, 2)}
+            {currencySymbol}{formatCompactNumber(value, 1)}
           </p>
           <p className={`text-sm font-medium mt-1 ${pl >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-            {pl >= 0 ? '+' : ''}{currencySymbol}{formatCompactNumber(pl, 2)} ({plPct >= 0 ? '+' : ''}{plPct.toFixed(2)}%)
+            {pl >= 0 ? '+' : ''}{currencySymbol}{formatCompactNumber(pl, 1)} ({plPct >= 0 ? '+' : ''}{plPct.toFixed(1)}%)
           </p>
         </div>
       );
@@ -115,14 +115,14 @@ export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL =
           <p className="text-sm text-muted-foreground font-medium mb-1">Portfolio Value</p>
           <div className="flex items-baseline gap-3">
             <span className="text-4xl md:text-5xl font-semibold tracking-tight">
-              {currencySymbol}{formatCompactNumber(totalValue, 2)}
+              {currencySymbol}{formatCompactNumber(totalValue, 1)}
             </span>
             <span className={`text-lg font-semibold ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
-              {isPositive ? '+' : ''}{plPercent.toFixed(2)}%
+              {isPositive ? '+' : ''}{plPercent.toFixed(1)}%
             </span>
           </div>
           <p className={`text-sm mt-1 ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>
-            {isPositive ? '+' : ''}{currencySymbol}{formatCompactNumber(totalPL, 2)} all time
+            {isPositive ? '+' : ''}{currencySymbol}{formatCompactNumber(totalPL, 1)} all time
           </p>
         </div>
         

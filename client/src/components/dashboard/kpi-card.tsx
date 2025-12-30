@@ -44,7 +44,7 @@ export function KPICard({
   const currencySymbol = currencySymbols[currency] || "$";
   
   const displayValue = isMoney
-    ? `${numValue < 0 ? '-' : ''}${currencySymbol}${formatCompactNumber(Math.abs(numValue), 2)}`
+    ? `${numValue < 0 ? '-' : ''}${currencySymbol}${formatCompactNumber(Math.abs(numValue), 1)}`
     : isPercent
     ? formatPercent(numValue)
     : value;

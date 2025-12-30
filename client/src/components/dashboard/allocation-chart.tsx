@@ -73,7 +73,7 @@ export function AllocationChart({ holdings, currentValues, isLoading }: Allocati
         <div className="bg-popover/95 backdrop-blur-sm border border-popover-border rounded-xl p-4 shadow-xl">
           <p className="text-sm font-medium">{payload[0].payload.name}</p>
           <p className="text-2xl font-semibold tracking-tight">
-            {currencySymbol}{formatCompactNumber(payload[0].value, 2)}
+            {currencySymbol}{formatCompactNumber(payload[0].value, 1)}
           </p>
           <p className="text-sm text-muted-foreground">{percent}% of portfolio</p>
         </div>
