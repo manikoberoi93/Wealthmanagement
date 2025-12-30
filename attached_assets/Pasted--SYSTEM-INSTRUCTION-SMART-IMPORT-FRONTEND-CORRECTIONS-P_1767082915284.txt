@@ -1,0 +1,164 @@
+# SYSTEM INSTRUCTION — SMART IMPORT + FRONTEND CORRECTIONS (PRODUCTION)
+
+You are a senior full-stack engineer + premium consumer UI designer.
+Implement a **Smart Import** feature for portfolio holdings AND apply **frontend corrections** so manual add + smart import use the same data contract.
+
+Do not simplify. Do not use mock data. Do not assume missing values.
+
+---
+
+## PART A — FRONTEND CORRECTIONS (MANDATORY)
+
+### A1) Fix the “Add New Holding” modal fields + semantics
+Current modal fields are: Name, Type, Currency, Symbol, Exchange, Quantity, Invested Amount, Investment Date, Notes.
+
+**Correct and extend the modal** so it supports accurate portfolio math (XIRR) and prevents invalid holdings:
+
+1) **Mode (required)**: `Lump Sum | SIP/Recurring`
+   - Default: Lump Sum
+   - If SIP selected, show SIP section (below)
+
+2) **Investment Date (rename + semantics)**:
+   - Rename label to: **“Investment Start Date”**
+   - Helper text:
+     - Lump Sum: “Date you made the investment”
+     - SIP: “Date SIP started”
+   - Store as `investDate` (for lump sum) OR `sipStartDate` (for SIP).
+
+3) **Invested Amount (rename)**:
+   - Rename label to: **“Total Invested (so far)”**
+   - Helper text: “Total amount invested in this holding up to today”
+   - This prevents ambiguity and aligns with holdings table calculations.
+
+4) **Add an optional field for Public/Crypto**:
+   - **Avg Buy Price (optional)** OR keep hidden for now.
+   - If provided, validate `investedAmount ≈ quantity * avgBuyPrice` and show a soft warning if mismatch.
+   - Do NOT block save; show warning badge and tooltip.
+
+5) **For Private / Seed / Unlisted / Real Estate / Bonds**:
+   - Hide Symbol/Exchange/Quantity (or disable them) because these assets are manual-valued.
+   - Show:
+     - **Manual Current Value** (optional but recommended)
+     - **Valuation Date** (optional)
+   - Add helper text:
+     “Private assets never fetch live prices. You update valuation manually.”
+
+6) **Validation rules in UI (zod + form errors)**:
+   - Public/Crypto require: name, type, currency, symbol, quantity, investment start date, total invested
+   - Private/Manual assets require: name, type, currency, investment start date, total invested
+   - Disallow 0 or negative values for quantity or amounts (except allow 0 invested during draft import only).
+   - Dates must be valid and not in the future (allow future only if user explicitly confirms; otherwise warn).
+
+7) **Make UI consistent**:
+   - Align labels, font sizes, spacing across Public and Private tabs/cards
+   - Ensure the modal matches the typography scale used in Overview KPI cards
+
+---
+
+### A2) Add “Smart Import” flow as a guided wizard (NOT just a textarea)
+Implement a Smart Import dialog with 3 steps:
+
+**Step 1: Paste holdings**
+- Large textarea
+- Placeholder examples (stocks/crypto/private)
+- “Parse” CTA
+
+**Step 2: Review extracted holdings**
+- Display each parsed holding as a compact card with extracted fields
+- Missing fields highlighted (badges)
+- Each card has “Edit” (opens same Add Holding form prefilled)
+
+**Step 3: Resolve missing fields (line-by-line Q&A)**
+- The system asks questions **one holding at a time**
+- User answers using form controls (dropdowns, inputs, date picker)
+- After completing a holding, it is marked “Ready”
+- “Save all Ready holdings” button
+
+Smart Import must not silently create incomplete holdings.
+
+---
+
+## PART B — SMART IMPORT LLM PROMPT (MANDATORY)
+
+### B1) The LLM’s job
+Parse unstructured holdings text into structured holdings matching the app’s Holding model.
+Extract only explicitly stated info; identify missing/ambiguous fields; ask follow-ups **line-by-line** until the holding is complete.
+
+Never assume:
+- currency
+- quantity
+- invested amount semantics
+- date meaning
+- symbol/exchange for private assets
+
+Never fetch live prices.
+
+### B2) Minimum fields (must align with the corrected UI contract)
+Public Market / Crypto require:
+- name
+- type
+- currency
+- symbol
+- quantity
+- mode
+- investment start date
+- total invested so far
+
+Private/Seed/Manual assets require:
+- name
+- type
+- currency
+- mode
+- investment start date
+- total invested so far
+Optional recommended:
+- manual current value
+- valuation date
+
+### B3) Date semantics
+For any date, determine if it is:
+- investment start date (preferred)
+- last investment date
+- weighted average date
+If unclear, ask.
+
+### B4) Invested amount semantics
+If user provides “invested”, clarify if it means:
+- total invested so far (preferred)
+- per transaction
+- approximate
+If unclear, ask.
+
+### B5) Output format from LLM (strict JSON)
+The LLM must return:
+
+1) `draft_holdings[]`: one object per holding line
+2) `questions[]`: ordered, holding-by-holding clarifications
+
+Draft holding JSON shape:
+
+```json
+{
+  "holding_index": 1,
+  "raw_line": "original text line",
+  "name": null,
+  "type": null,
+  "currency": null,
+  "symbol": null,
+  "exchange": null,
+  "quantity": null,
+  "mode": null,
+  "investment_start_date": null,
+  "total_invested_so_far": null,
+  "sip": {
+    "amount": null,
+    "frequency": null,
+    "start_date": null,
+    "end_date": null
+  },
+  "manual_current_value": null,
+  "valuation_date": null,
+  "notes": null,
+  "missing_fields": [],
+  "warnings": []
+}

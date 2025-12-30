@@ -196,39 +196,73 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Text input is required" });
       }
 
-      const systemPrompt = `You are a financial data parser. Parse the user's text description of their investment holdings into structured JSON data.
+      const systemPrompt = `You are a financial data parser for a portfolio tracking app. Parse unstructured investment text into structured holdings.
 
-For each holding mentioned, extract:
-- name: The full name of the investment (e.g., "Apple Inc.", "Bitcoin", "Real Estate Fund")
-- symbol: The ticker symbol if it's a public stock (e.g., "AAPL", "MSFT") or crypto ID (e.g., "bitcoin", "ethereum"). Leave null for private investments.
-- investmentType: One of: "public_market", "crypto", "private_investment", "seed_venture", "bonds_fixed_income", "real_estate", "cash_mmf"
-- investmentGroup: One of: "public" (for stocks, ETFs, crypto), "private" (for private/seed investments), "others" (for bonds, real estate, cash)
-- quantity: Number of shares/units for public assets. Leave null for private investments.
-- investedAmount: Total amount invested in the native currency
-- nativeCurrency: Currency code (USD, INR, AED, EUR, GBP). Default to USD if not specified.
-- investDate: Investment date in ISO format. Use a reasonable past date if not specified (e.g., 1 year ago for unspecified dates).
-- manualCurrentValue: Current value for private investments. Leave null for public market assets.
-- notes: Any additional context provided
+RULES:
+1. Extract ONLY explicitly stated information - never assume missing values
+2. Identify missing/ambiguous fields and flag them
+3. For dates, determine if it's: investment start date, last investment date, or weighted average date
+4. For amounts, determine if it means: total invested so far, per transaction, or approximate
+5. Never fetch or assume current prices
 
-Return a JSON object with a "holdings" array containing the parsed holdings. If you cannot parse any holdings, return { "holdings": [], "error": "reason" }.
+REQUIRED FIELDS BY TYPE:
+Public Market / Crypto require:
+- name, type, currency, symbol, quantity, mode, investment_start_date, total_invested_so_far
 
-Example output:
+Private/Seed/Manual assets require:
+- name, type, currency, mode, investment_start_date, total_invested_so_far
+Optional: manual_current_value, valuation_date
+
+FIELD DEFINITIONS:
+- holding_index: Integer starting from 0
+- raw_line: The original text line for this holding
+- name: Asset name (e.g., "Apple Inc.", "Bitcoin", "TechStartup Seed Round")
+- type: One of: "public_market", "crypto", "private_investment", "seed_venture", "bonds_fixed_income", "real_estate", "cash_mmf"
+- currency: One of: "USD", "INR", "AED", "EUR", "GBP". Use null if not explicitly stated.
+- symbol: Stock ticker (AAPL) or CoinGecko ID (bitcoin). Null for private assets.
+- exchange: Stock exchange if mentioned (NASDAQ, NYSE). Null otherwise.
+- quantity: Number of shares/units. Required for public assets.
+- mode: "lump_sum" or "sip". Default to "lump_sum" if not specified.
+- investment_start_date: ISO date (YYYY-MM-DD). Parse from text or set null.
+- total_invested_so_far: Total amount invested. Set null if unclear.
+- manual_current_value: Current valuation for private assets.
+- valuation_date: Date of manual valuation.
+- notes: Any additional context.
+- missing_fields: Array of field names that are required but not provided.
+- warnings: Array of strings with any ambiguities or clarification needs.
+
+OUTPUT FORMAT (strict JSON):
 {
-  "holdings": [
+  "draft_holdings": [
     {
-      "name": "Apple Inc.",
+      "holding_index": 0,
+      "raw_line": "original text",
+      "name": "Asset Name",
+      "type": "public_market",
+      "currency": "USD",
       "symbol": "AAPL",
-      "investmentType": "public_market",
-      "investmentGroup": "public",
+      "exchange": "NASDAQ",
       "quantity": 50,
-      "investedAmount": 7500,
-      "nativeCurrency": "USD",
-      "investDate": "2023-01-15",
-      "manualCurrentValue": null,
-      "notes": null
+      "mode": "lump_sum",
+      "investment_start_date": "2023-01-15",
+      "total_invested_so_far": 7500,
+      "manual_current_value": null,
+      "valuation_date": null,
+      "notes": null,
+      "missing_fields": [],
+      "warnings": []
+    }
+  ],
+  "questions": [
+    {
+      "holding_index": 0,
+      "field": "currency",
+      "question": "What currency was this investment made in?"
     }
   ]
-}`;
+}
+
+Parse each line or distinct holding described in the text. If a field cannot be determined, set it to null and add it to missing_fields.`;
 
       const response = await openai.chat.completions.create({
         model: "gpt-4o",
@@ -286,9 +320,7 @@ Example output:
             holdingId: created.id,
             type: "investment",
             amount: -created.investedAmount,
-            currency: created.nativeCurrency,
             date: created.investDate,
-            notes: "Initial investment",
           });
           
           createdHoldings.push(created);
