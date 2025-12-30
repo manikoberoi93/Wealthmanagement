@@ -34,6 +34,9 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
+  LineChart,
+  Line,
+  Legend,
 } from "recharts";
 import { HoldingForm } from "@/components/holdings/holding-form";
 import { useAppStore, convertCurrency } from "@/lib/store";
@@ -42,13 +45,15 @@ import { useToast } from "@/hooks/use-toast";
 import {
   cn,
   formatCurrency,
+  formatCompactNumber,
   formatPercent,
   formatMultiple,
   formatRelativeTime,
   getValueClass,
   investmentTypeLabels,
+  currencySymbols,
 } from "@/lib/utils";
-import { ArrowLeft, Edit, Trash2 } from "lucide-react";
+import { ArrowLeft, Edit, Trash2, TrendingUp, PiggyBank } from "lucide-react";
 import type { Holding, Cashflow, InsertHolding } from "@shared/schema";
 
 interface HoldingDetailData {
@@ -60,12 +65,16 @@ interface HoldingDetailData {
   valueHistory: { date: string; value: number }[];
 }
 
+const timeRanges = ["1D", "1W", "1M", "1Y", "5Y"] as const;
+type TimeRange = typeof timeRanges[number];
+
 export default function HoldingDetail() {
   const [, params] = useRoute("/holding/:id");
   const [, setLocation] = useLocation();
   const { viewCurrency, fxRates } = useAppStore();
   const { toast } = useToast();
   const [showEditForm, setShowEditForm] = useState(false);
+  const [chartTimeRange, setChartTimeRange] = useState<TimeRange>("1Y");
 
   const holdingId = params?.id;
 
@@ -162,19 +171,58 @@ export default function HoldingDetail() {
   const multiple = convertedInvested > 0 ? convertedValue / convertedInvested : 1;
   const isPublic = holding.investmentGroup === "public";
 
-  const convertedValueHistory = valueHistory?.map((point) => ({
+  const filterHistoryByRange = (history: { date: string; value: number }[], range: TimeRange) => {
+    const now = new Date();
+    let cutoff = new Date();
+    
+    switch (range) {
+      case "1D":
+        cutoff.setDate(now.getDate() - 1);
+        break;
+      case "1W":
+        cutoff.setDate(now.getDate() - 7);
+        break;
+      case "1M":
+        cutoff.setMonth(now.getMonth() - 1);
+        break;
+      case "1Y":
+        cutoff.setFullYear(now.getFullYear() - 1);
+        break;
+      case "5Y":
+        cutoff.setFullYear(now.getFullYear() - 5);
+        break;
+    }
+    
+    return history.filter(point => new Date(point.date) >= cutoff);
+  };
+
+  const filteredHistory = filterHistoryByRange(valueHistory || [], chartTimeRange);
+  
+  const convertedValueHistory = filteredHistory.map((point) => ({
     ...point,
-    value: convertCurrency(point.value, "USD", viewCurrency, fxRates),
-  })) || [];
+    currentValue: convertCurrency(point.value, "USD", viewCurrency, fxRates),
+    investedValue: convertedInvested,
+  }));
+
+  const currencySymbol = currencySymbols[viewCurrency] || "$";
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
         <div className="bg-popover border border-popover-border rounded-lg p-3 shadow-lg">
           <p className="text-sm text-muted-foreground mb-1">{label}</p>
-          <p className="text-lg font-financial font-semibold">
-            {formatCurrency(payload[0].value, viewCurrency)}
-          </p>
+          {payload.map((entry: any, index: number) => (
+            <div key={index} className="flex items-center gap-2">
+              <div 
+                className="w-2 h-2 rounded-full" 
+                style={{ backgroundColor: entry.color }}
+              />
+              <span className="text-sm text-muted-foreground">{entry.name}:</span>
+              <span className="text-sm font-semibold">
+                {currencySymbol}{formatCompactNumber(entry.value, 1)}
+              </span>
+            </div>
+          ))}
         </div>
       );
     }
@@ -237,18 +285,46 @@ export default function HoldingDetail() {
         </div>
 
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
             <CardTitle className="text-lg">Value History</CardTitle>
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+              {timeRanges.map((range) => (
+                <Button
+                  key={range}
+                  variant={chartTimeRange === range ? "secondary" : "ghost"}
+                  size="sm"
+                  onClick={() => setChartTimeRange(range)}
+                  className="px-3 text-xs"
+                  data-testid={`button-chart-range-${range}`}
+                >
+                  {range}
+                </Button>
+              ))}
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="h-64 md:h-96" data-testid="chart-holding-value">
+            <div className="flex items-center gap-6 mb-4 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(var(--chart-1))" }} />
+                <span className="text-muted-foreground">Current Value</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "hsl(var(--chart-2))" }} />
+                <span className="text-muted-foreground">Invested</span>
+              </div>
+            </div>
+            <div className="h-64 md:h-80" data-testid="chart-holding-value">
               {convertedValueHistory && convertedValueHistory.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={convertedValueHistory} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorHoldingValue" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="colorCurrentValue" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.3} />
                         <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="colorInvestedValue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="hsl(var(--chart-2))" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="hsl(var(--chart-2))" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <XAxis
@@ -262,17 +338,28 @@ export default function HoldingDetail() {
                       axisLine={false}
                       tickLine={false}
                       tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                      tickFormatter={(value) => formatCurrency(value, viewCurrency, true)}
+                      tickFormatter={(value) => `${currencySymbol}${formatCompactNumber(value, 1)}`}
                       width={70}
                       orientation="right"
                     />
                     <Tooltip content={<CustomTooltip />} />
                     <Area
                       type="monotone"
-                      dataKey="value"
+                      dataKey="investedValue"
+                      name="Invested"
+                      stroke="hsl(var(--chart-2))"
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      fill="url(#colorInvestedValue)"
+                      animationDuration={300}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="currentValue"
+                      name="Current Value"
                       stroke="hsl(var(--chart-1))"
                       strokeWidth={2}
-                      fill="url(#colorHoldingValue)"
+                      fill="url(#colorCurrentValue)"
                       animationDuration={300}
                     />
                   </AreaChart>
