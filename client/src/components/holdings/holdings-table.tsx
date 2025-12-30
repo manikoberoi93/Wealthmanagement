@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { useMutation } from "@tanstack/react-query";
 import {
   Table,
   TableBody,
@@ -18,6 +19,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { 
   cn, 
   formatCurrency, 
@@ -28,7 +39,9 @@ import {
   investmentGroupLabels,
 } from "@/lib/utils";
 import { useAppStore } from "@/lib/store";
-import { ChevronRight, ArrowUpDown, Filter } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { ChevronRight, ArrowUpDown, Filter, Trash2 } from "lucide-react";
 import type { Holding, InvestmentType, InvestmentGroup, Currency } from "@shared/schema";
 
 interface HoldingsTableProps {
@@ -47,10 +60,34 @@ export function HoldingsTable({
   filterGroup,
 }: HoldingsTableProps) {
   const { viewCurrency, fxRates } = useAppStore();
+  const { toast } = useToast();
   const [typeFilter, setTypeFilter] = useState<InvestmentType | "all">("all");
   const [currencyFilter, setCurrencyFilter] = useState<Currency | "all">("all");
   const [sortBy, setSortBy] = useState<"value" | "pl" | "name">("value");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [deleteConfirm, setDeleteConfirm] = useState<Holding | null>(null);
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/holdings/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/holdings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolio"] });
+      toast({
+        title: "Holding deleted",
+        description: "The investment has been removed from your portfolio.",
+      });
+      setDeleteConfirm(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete holding",
+        variant: "destructive",
+      });
+    },
+  });
 
   const filteredHoldings = holdings
     .filter((h) => {
@@ -267,9 +304,22 @@ export function HoldingsTable({
                       {formatMultiple(multiple)}
                     </TableCell>
                     <TableCell>
-                      <Link href={`/holding/${holding.id}`}>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                      </Link>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteConfirm(holding);
+                          }}
+                          data-testid={`button-delete-holding-${holding.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                        <Link href={`/holding/${holding.id}`}>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                        </Link>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -278,6 +328,27 @@ export function HoldingsTable({
           </TableBody>
         </Table>
       </div>
+
+      <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Holding</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deleteConfirm?.name}"? This action cannot be undone and will remove all associated transaction history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteConfirm && deleteMutation.mutate(deleteConfirm.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
