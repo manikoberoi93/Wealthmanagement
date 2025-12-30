@@ -146,6 +146,7 @@ export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL =
                   tickLine={false}
                   tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   interval="preserveStartEnd"
+                  tickCount={5}
                   dy={10}
                 />
                 <YAxis
@@ -155,7 +156,8 @@ export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL =
                   tickFormatter={(value) => `${currencySymbol}${formatCompactNumber(value, 0)}`}
                   width={65}
                   orientation="right"
-                  domain={['dataMin - 1000', 'dataMax + 1000']}
+                  tickCount={4}
+                  domain={['auto', 'auto']}
                 />
                 {baselineValue > 0 && (
                   <ReferenceLine 
@@ -173,10 +175,12 @@ export function PortfolioChart({ snapshots, isLoading, totalValue = 0, totalPL =
                   type="monotone"
                   dataKey="value"
                   stroke={chartColor}
-                  strokeWidth={2.5}
+                  strokeWidth={2}
                   fill={`url(#${gradientId})`}
                   animationDuration={500}
                   animationEasing="ease-out"
+                  dot={false}
+                  activeDot={{ r: 4, fill: chartColor, stroke: "white", strokeWidth: 2 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
