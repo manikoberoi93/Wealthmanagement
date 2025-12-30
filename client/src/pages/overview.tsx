@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Header } from "@/components/layout/header";
-import { KPICard } from "@/components/dashboard/kpi-card";
+import { CompactMetrics } from "@/components/dashboard/compact-metrics";
 import { PortfolioChart } from "@/components/dashboard/portfolio-chart";
+import { WealthGrowthChart } from "@/components/dashboard/wealth-growth-chart";
 import { AllocationChart } from "@/components/dashboard/allocation-chart";
 import { TopContributors } from "@/components/holdings/top-contributors";
 import { HoldingForm } from "@/components/holdings/holding-form";
@@ -91,50 +92,19 @@ export default function Overview() {
         onAddHolding={() => setShowAddHolding(true)}
       />
 
-      <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          <KPICard
-            label="Total Portfolio Value"
-            value={totalValue}
-            currency={viewCurrency}
-            isMoney
-            large
-            isLoading={isLoading}
-            testId="kpi-total-value"
-          />
-          <KPICard
-            label="Total Invested"
-            value={totalInvested}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-            testId="kpi-total-invested"
-          />
-          <KPICard
-            label="Total P/L"
-            value={totalPL}
-            change={plPercent}
-            currency={viewCurrency}
-            isMoney
-            isLoading={isLoading}
-            testId="kpi-total-pl"
-          />
-          <KPICard
-            label="Portfolio IRR"
-            value={data?.portfolioIRR ?? 0}
-            isPercent
-            isLoading={isLoading}
-            testId="kpi-irr"
-          />
-          <KPICard
-            label="Holdings"
-            value={data?.holdings?.length ?? 0}
-            isLoading={isLoading}
-            testId="kpi-holdings-count"
-          />
-        </div>
+      <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+        <CompactMetrics
+          totalValue={totalValue}
+          totalInvested={totalInvested}
+          totalPL={totalPL}
+          plPercent={plPercent}
+          irr={data?.portfolioIRR ?? null}
+          holdingsCount={data?.holdings?.length ?? 0}
+          currency={viewCurrency}
+          isLoading={isLoading}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2">
             <PortfolioChart
               snapshots={data?.snapshots || []}
@@ -144,14 +114,20 @@ export default function Overview() {
               plPercent={plPercent}
             />
           </div>
-          <AllocationChart
-            holdings={data?.holdings || []}
-            currentValues={convertedValues}
-            isLoading={isLoading}
-          />
+          <div className="space-y-4">
+            <WealthGrowthChart
+              snapshots={data?.snapshots || []}
+              isLoading={isLoading}
+            />
+            <AllocationChart
+              holdings={data?.holdings || []}
+              currentValues={convertedValues}
+              isLoading={isLoading}
+            />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <TopContributors
             holdings={data?.holdings || []}
             currentValues={convertedValues}
